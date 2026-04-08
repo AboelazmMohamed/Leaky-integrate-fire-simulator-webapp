@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIF Neuron Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0e;
+    --panel: #080f14;
+    --border: #0d2233;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --spike: #ff2d78;
+    --text: #a8ccd8;
+    --text-dim: #3a6070;
+    --glow: rgba(0,212,255,0.15);
+    --glow2: rgba(255,107,53,0.15);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 400;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,60,90,0.2) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(0,30,50,0.3) 0%, transparent 50%);
+  }
+
+  /* Animated neural background */
+  #neural-bg {
+    position: fixed; top:0; left:0; width:100%; height:100%;
+    pointer-events: none; z-index: 0; opacity: 0.18;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .neuron-icon {
+    width: 48px; height: 48px;
+    position: relative;
+  }
+
+  .neuron-icon svg { width: 100%; height: 100%; }
+
+  h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  h1 span {
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--accent);
+  }
+
+  .subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    margin-top: 2px;
+  }
+
+  .status-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    padding: 6px 14px;
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+    border-radius: 2px;
+    text-shadow: 0 0 8px var(--accent3);
+    box-shadow: 0 0 12px rgba(57,255,20,0.1), inset 0 0 12px rgba(57,255,20,0.05);
+    animation: pulse-badge 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-badge {
+    0%,100% { opacity:1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* MAIN GRID */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+
+  /* PANEL STYLE */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,20,35,0.5);
+  }
+
+  .panel-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: dot-pulse 1.5s ease-in-out infinite;
+  }
+
+  .panel-dot.orange { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .panel-dot.green { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); animation-delay: 0.5s; }
+  .panel-dot.red { background: var(--spike); box-shadow: 0 0 8px var(--spike); animation-delay: 1s; }
+
+  @keyframes dot-pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(0.8); }
+  }
+
+  .panel-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  /* CONTROL PANEL */
+  .controls-panel {
+    grid-row: span 2;
+    padding: 0;
+  }
+
+  .controls-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .control-section {
+    border: 1px solid rgba(0,212,255,0.08);
+    border-radius: 3px;
+    padding: 14px;
+    background: rgba(0,212,255,0.02);
+  }
+
+  .section-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    opacity: 0.7;
+  }
+
+  .param-row {
+    margin-bottom: 14px;
+  }
+
+  .param-row:last-child { margin-bottom: 0; }
+
+  .param-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+
+  .param-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #c8dde8;
+    letter-spacing: 0.05em;
+  }
+
+  .param-name sub {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+  }
+
+  .param-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent);
+    text-shadow: 0 0 6px rgba(0,212,255,0.5);
+    min-width: 60px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent) var(--pct, 50%), rgba(255,255,255,0.08) var(--pct, 50%));
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent), 0 0 16px rgba(0,212,255,0.3);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.4);
+  }
+
+  input[type=range].orange-track {
+    background: linear-gradient(90deg, var(--accent2) var(--pct, 50%), rgba(255,255,255,0.08) var(--pct, 50%));
+  }
+  input[type=range].orange-track::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+
+  input[type=range].green-track {
+    background: linear-gradient(90deg, var(--accent3) var(--pct, 50%), rgba(255,255,255,0.08) var(--pct, 50%));
+  }
+  input[type=range].green-track::-webkit-slider-thumb { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+
+  /* BUTTONS */
+  .btn-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    padding: 10px 8px;
+    border-radius: 2px;
+    border: none;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary {
+    background: transparent;
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+    text-shadow: 0 0 8px var(--accent3);
+  }
+  .btn-primary:hover {
+    background: rgba(57,255,20,0.1);
+    box-shadow: 0 0 16px rgba(57,255,20,0.2);
+  }
+  .btn-primary.active {
+    background: rgba(57,255,20,0.15);
+    box-shadow: 0 0 20px rgba(57,255,20,0.3), inset 0 0 12px rgba(57,255,20,0.1);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--spike);
+    color: var(--spike);
+    text-shadow: 0 0 8px var(--spike);
+  }
+  .btn-secondary:hover {
+    background: rgba(255,45,120,0.1);
+    box-shadow: 0 0 16px rgba(255,45,120,0.2);
+  }
+
+  .btn-inject {
+    grid-column: span 2;
+    background: linear-gradient(90deg, rgba(255,107,53,0.1), rgba(255,45,120,0.1));
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    text-shadow: 0 0 8px var(--accent2);
+    padding: 12px;
+  }
+  .btn-inject:hover {
+    background: linear-gradient(90deg, rgba(255,107,53,0.2), rgba(255,45,120,0.2));
+    box-shadow: 0 0 20px rgba(255,107,53,0.25);
+  }
+  .btn-inject:active {
+    transform: scale(0.98);
+  }
+
+  /* CHARTS AREA */
+  .charts-panel { padding: 0; }
+
+  .chart-area {
+    padding: 16px 18px;
+    position: relative;
+  }
+
+  .chart-container {
+    position: relative;
+    width: 100%;
+    height: 160px;
+    background: rgba(0,5,10,0.6);
+    border: 1px solid rgba(0,212,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  canvas.plot { width: 100%; height: 100%; display: block; }
+
+  .chart-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .chart-label span {
+    color: var(--accent);
+    text-shadow: 0 0 6px var(--accent);
+  }
+
+  /* METRICS */
+  .metrics-panel { padding: 0; }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+
+  .metric {
+    padding: 16px 14px;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .metric:last-child { border-right: none; }
+
+  .metric::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 14px; right: 14px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.15), transparent);
+  }
+
+  .metric-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--text-dim);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .metric-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: var(--accent);
+    text-shadow: 0 0 12px rgba(0,212,255,0.6);
+    line-height: 1;
+  }
+
+  .metric-value.orange { color: var(--accent2); text-shadow: 0 0 12px rgba(255,107,53,0.6); }
+  .metric-value.green { color: var(--accent3); text-shadow: 0 0 12px rgba(57,255,20,0.6); }
+  .metric-value.red { color: var(--spike); text-shadow: 0 0 12px rgba(255,45,120,0.6); }
+
+  .metric-unit {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* MEMBRANE VISUALIZER */
+  .membrane-panel { padding: 16px 18px; }
+
+  .membrane-vis {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .membrane-bar-container {
+    flex: 1;
+    height: 32px;
+    background: rgba(0,5,10,0.8);
+    border: 1px solid rgba(0,212,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .membrane-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #001a2a, var(--accent));
+    transition: width 0.05s linear;
+    position: relative;
+  }
+
+  .threshold-line {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: var(--spike);
+    box-shadow: 0 0 6px var(--spike);
+    pointer-events: none;
+  }
+
+  .membrane-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+    letter-spacing: 0.1em;
+  }
+
+  .membrane-value-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--accent);
+    text-shadow: 0 0 8px rgba(0,212,255,0.5);
+    min-width: 80px;
+    text-align: right;
+  }
+
+  /* SPIKE RASTER */
+  .raster-area { padding: 14px 18px; }
+
+  #rasterCanvas {
+    width: 100%;
+    height: 60px;
+    display: block;
+    background: rgba(0,5,10,0.6);
+    border: 1px solid rgba(255,45,120,0.1);
+    border-radius: 3px;
+  }
+
+  /* Bottom row */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  /* Input current visual */
+  .current-vis {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .current-bar {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(255,107,53,0.15);
+  }
+
+  .current-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--spike));
+    border-radius: 3px;
+    box-shadow: 0 0 8px rgba(255,107,53,0.5);
+    transition: width 0.1s;
+  }
+
+  /* Spike flash overlay */
+  #spike-flash {
+    position: fixed; top:0; left:0; right:0; bottom:0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(255,45,120,0.08), transparent 60%);
+    opacity: 0;
+    z-index: 999;
+    transition: opacity 0.05s;
+  }
+
+  /* Phase plane */
+  #phaseCanvas {
+    width: 100%;
+    height: 180px;
+    display: block;
+    background: rgba(0,5,10,0.6);
+    border: 1px solid rgba(0,212,255,0.08);
+    border-radius: 3px;
+  }
+
+  /* Mode selector */
+  .mode-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .mode-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    padding: 7px 4px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .mode-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.06);
+    text-shadow: 0 0 6px var(--accent);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Divider in chart area */
+  .chart-divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<div id="spike-flash"></div>
+
+<canvas id="neural-bg"></canvas>
+
+<div class="container">
+  <header>
+    <div class="logo-group">
+      <div class="neuron-icon">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="24" cy="24" r="8" stroke="#00d4ff" stroke-width="1.5" fill="rgba(0,212,255,0.05)"/>
+          <line x1="24" y1="16" x2="24" y2="4" stroke="#00d4ff" stroke-width="1" opacity="0.6"/>
+          <line x1="32" y1="18" x2="42" y2="10" stroke="#00d4ff" stroke-width="1" opacity="0.5"/>
+          <line x1="35" y1="26" x2="46" y2="28" stroke="#00d4ff" stroke-width="1" opacity="0.4"/>
+          <line x1="24" y1="32" x2="24" y2="44" stroke="#00d4ff" stroke-width="1.5" opacity="0.8"/>
+          <line x1="16" y1="18" x2="6" y2="10" stroke="#00d4ff" stroke-width="1" opacity="0.5"/>
+          <line x1="13" y1="26" x2="2" y2="28" stroke="#00d4ff" stroke-width="1" opacity="0.4"/>
+          <circle cx="24" cy="4" r="2" fill="#00d4ff" opacity="0.7"/>
+          <circle cx="42" cy="10" r="1.5" fill="#00d4ff" opacity="0.6"/>
+          <circle cx="46" cy="28" r="1.5" fill="#00d4ff" opacity="0.5"/>
+          <circle cx="6" cy="10" r="1.5" fill="#ff6b35" opacity="0.6"/>
+          <circle cx="2" cy="28" r="1.5" fill="#ff6b35" opacity="0.5"/>
+          <circle cx="24" cy="44" r="2" fill="#ff2d78" opacity="0.8"/>
+        </svg>
+      </div>
+      <div>
+        <h1>LIF <span>Neuron</span> Simulator</h1>
+        <div class="subtitle">LEAKY INTEGRATE-AND-FIRE MODEL // COMPUTATIONAL NEUROSCIENCE</div>
+      </div>
+    </div>
+    <div class="status-badge" id="statusBadge">● READY</div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- CONTROL PANEL -->
+    <div class="panel controls-panel">
+      <div class="panel-header">
+        <div class="panel-dot"></div>
+        <span class="panel-title">PARAMETER CONTROL</span>
+      </div>
+      <div class="controls-body">
+
+        <div class="control-section">
+          <div class="section-label">// Membrane Properties</div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Resting Potential V<sub>rest</sub></span>
+              <span class="param-value" id="vrestVal">-70 mV</span>
+            </div>
+            <input type="range" id="vrest" min="-80" max="-50" value="-70" step="1" class="orange-track">
+          </div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Threshold V<sub>th</sub></span>
+              <span class="param-value" id="vthVal">-55 mV</span>
+            </div>
+            <input type="range" id="vth" min="-60" max="-40" value="-55" step="1">
+          </div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Reset Potential V<sub>reset</sub></span>
+              <span class="param-value" id="vresetVal">-75 mV</span>
+            </div>
+            <input type="range" id="vreset" min="-85" max="-60" value="-75" step="1" class="orange-track">
+          </div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Time Constant τ<sub>m</sub></span>
+              <span class="param-value" id="tauVal">20 ms</span>
+            </div>
+            <input type="range" id="tau" min="2" max="50" value="20" step="1" class="green-track">
+          </div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Membrane Resistance R<sub>m</sub></span>
+              <span class="param-value" id="rmVal">10 MΩ</span>
+            </div>
+            <input type="range" id="rm" min="1" max="50" value="10" step="1" class="green-track">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">// Input Current</div>
+
+          <div class="mode-selector">
+            <button class="mode-btn active" id="modeConst" onclick="setInputMode('constant')">DC</button>
+            <button class="mode-btn" id="modeSine" onclick="setInputMode('sine')">AC</button>
+            <button class="mode-btn" id="modeNoise" onclick="setInputMode('noise')">NOISE</button>
+          </div>
+
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Base Current I<sub>e</sub></span>
+              <span class="param-value" id="ieVal">1.5 nA</span>
+            </div>
+            <input type="range" id="ie" min="0" max="5" value="1.5" step="0.05" class="orange-track">
+          </div>
+
+          <div class="param-row" id="sineFreqRow" style="display:none">
+            <div class="param-label">
+              <span class="param-name">AC Frequency</span>
+              <span class="param-value" id="sineFreqVal">10 Hz</span>
+            </div>
+            <input type="range" id="sineFreq" min="1" max="100" value="10" step="1">
+          </div>
+
+          <div class="param-row" id="sineAmpRow" style="display:none">
+            <div class="param-label">
+              <span class="param-name">AC Amplitude</span>
+              <span class="param-value" id="sineAmpVal">0.5 nA</span>
+            </div>
+            <input type="range" id="sineAmp" min="0" max="3" value="0.5" step="0.05" class="green-track">
+          </div>
+
+          <div class="param-row" id="noiseRow" style="display:none">
+            <div class="param-label">
+              <span class="param-name">Noise σ</span>
+              <span class="param-value" id="noiseVal">0.3 nA</span>
+            </div>
+            <input type="range" id="noiseAmp" min="0" max="2" value="0.3" step="0.05" class="orange-track">
+          </div>
+        </div>
+
+        <div class="control-section">
+          <div class="section-label">// Refractory Period</div>
+          <div class="param-row">
+            <div class="param-label">
+              <span class="param-name">Refractory Period t<sub>ref</sub></span>
+              <span class="param-value" id="trefVal">2 ms</span>
+            </div>
+            <input type="range" id="tref" min="0" max="20" value="2" step="0.5" class="green-track">
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-primary" id="runBtn" onclick="toggleRun()">▶ RUN</button>
+          <button class="btn btn-secondary" onclick="resetSim()">↺ RESET</button>
+          <button class="btn btn-inject" onclick="injectCurrentPulse()">⚡ INJECT PULSE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+
+      <!-- METRICS -->
+      <div class="panel metrics-panel">
+        <div class="panel-header">
+          <div class="panel-dot green"></div>
+          <span class="panel-title">LIVE METRICS</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="metric-label">MEMBRANE V</div>
+            <div class="metric-value" id="metricV">-70.0</div>
+            <div class="metric-unit">mV</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">FIRE RATE</div>
+            <div class="metric-value orange" id="metricRate">0.0</div>
+            <div class="metric-unit">Hz</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">SPIKE COUNT</div>
+            <div class="metric-value green" id="metricSpikes">0</div>
+            <div class="metric-unit">TOTAL</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">CURRENT I</div>
+            <div class="metric-value red" id="metricCurrent">1.50</div>
+            <div class="metric-unit">nA</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MEMBRANE POTENTIAL CHART -->
+      <div class="panel charts-panel">
+        <div class="panel-header">
+          <div class="panel-dot"></div>
+          <span class="panel-title">MEMBRANE POTENTIAL  Vm(t)</span>
+        </div>
+        <div class="chart-area">
+          <div class="chart-container">
+            <canvas id="vmCanvas" class="plot"></canvas>
+          </div>
+          <!-- Membrane bar -->
+          <div style="margin-top:12px;">
+            <div class="chart-label">POTENTIAL GAUGE  <span id="gaugeLabel">V = -70.0 mV</span></div>
+            <div class="membrane-bar-container">
+              <div class="membrane-bar" id="membraneBar" style="width:30%"></div>
+              <div class="threshold-line" id="thresholdLine" style="left:60%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT CURRENT + RASTER -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-dot orange"></div>
+          <span class="panel-title">INPUT CURRENT  Ie(t)  &amp;  SPIKE RASTER</span>
+        </div>
+        <div class="chart-area" style="padding-bottom:8px;">
+          <div class="chart-container" style="height:100px;">
+            <canvas id="currentCanvas" class="plot"></canvas>
+          </div>
+        </div>
+        <div class="raster-area">
+          <div class="chart-label" style="margin-bottom:6px;">SPIKE RASTER</div>
+          <canvas id="rasterCanvas"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// NEURAL BACKGROUND
+// ============================================================
+const bgCanvas = document.getElementById('neural-bg');
+const bgCtx = bgCanvas.getContext('2d');
+
+function resizeBg() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const nodes = Array.from({length: 40}, () => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  vx: (Math.random()-0.5)*0.3,
+  vy: (Math.random()-0.5)*0.3,
+  r: Math.random()*2+1
+}));
+
+function drawBg() {
+  bgCtx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+  nodes.forEach(n => {
+    n.x += n.vx; n.y += n.vy;
+    if(n.x<0||n.x>bgCanvas.width) n.vx*=-1;
+    if(n.y<0||n.y>bgCanvas.height) n.vy*=-1;
+  });
+  nodes.forEach((a,i) => {
+    nodes.slice(i+1).forEach(b => {
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if(d < 150) {
+        bgCtx.strokeStyle = `rgba(0,180,220,${0.15*(1-d/150)})`;
+        bgCtx.lineWidth = 0.5;
+        bgCtx.beginPath();
+        bgCtx.moveTo(a.x,a.y);
+        bgCtx.lineTo(b.x,b.y);
+        bgCtx.stroke();
+      }
+    });
+    bgCtx.fillStyle = 'rgba(0,180,220,0.4)';
+    bgCtx.beginPath();
+    bgCtx.arc(a.x,a.y,a.r,0,Math.PI*2);
+    bgCtx.fill();
+  });
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+// ============================================================
+// LIF SIMULATION CORE
+// ============================================================
+const DT = 0.1; // ms
+const WINDOW_MS = 400; // display window
+
+let running = false;
+let simTime = 0;
+let V, refractoryTimer, spikeCount;
+let vmHistory = [], currentHistory = [], spikeTimes = [];
+let spikeFlashTimer = 0;
+let inputMode = 'constant';
+
+// Parameters
+let params = {
+  vrest: -70, vth: -55, vreset: -75,
+  tau: 20, rm: 10,
+  ie: 1.5, sineFreq: 10, sineAmp: 0.5, noiseAmp: 0.3,
+  tref: 2
+};
+
+function resetSim() {
+  V = params.vrest;
+  refractoryTimer = 0;
+  spikeCount = 0;
+  simTime = 0;
+  vmHistory = [];
+  currentHistory = [];
+  spikeTimes = [];
+  updateMetrics();
+  document.getElementById('metricSpikes').textContent = '0';
+}
+resetSim();
+
+function getInputCurrent(t) {
+  let I = params.ie;
+  if(inputMode === 'sine') {
+    I += params.sineAmp * Math.sin(2*Math.PI*params.sineFreq*t/1000);
+  } else if(inputMode === 'noise') {
+    I += params.noiseAmp * (Math.random()*2-1) * Math.sqrt(DT);
+  }
+  return Math.max(0, I);
+}
+
+let pulseCurrent = 0;
+let pulseTimer = 0;
+
+function injectCurrentPulse() {
+  pulseCurrent = 3.0;
+  pulseTimer = 10; // ms
+}
+
+function stepLIF() {
+  if(pulseTimer > 0) {
+    pulseTimer -= DT;
+    if(pulseTimer < 0) { pulseTimer = 0; pulseCurrent = 0; }
+  }
+
+  let Ie = getInputCurrent(simTime) + pulseCurrent;
+
+  if(refractoryTimer > 0) {
+    refractoryTimer -= DT;
+    V = params.vreset;
+  } else {
+    // τm dV/dt = -(V - Vrest) + Rm * Ie
+    const dV = (DT / params.tau) * (-(V - params.vrest) + params.rm * Ie);
+    V += dV;
+
+    if(V >= params.vth) {
+      V = params.vreset;
+      refractoryTimer = params.tref;
+      spikeCount++;
+      spikeTimes.push(simTime);
+      triggerSpikeFlash();
+    }
+  }
+
+  V = Math.max(V, params.vreset - 5);
+
+  vmHistory.push({t: simTime, v: V});
+  currentHistory.push({t: simTime, i: getInputCurrent(simTime) + pulseCurrent});
+
+  // trim history
+  const cutoff = simTime - WINDOW_MS;
+  while(vmHistory.length > 0 && vmHistory[0].t < cutoff) vmHistory.shift();
+  while(currentHistory.length > 0 && currentHistory[0].t < cutoff) currentHistory.shift();
+  while(spikeTimes.length > 0 && spikeTimes[0] < simTime - 2000) spikeTimes.shift();
+
+  simTime += DT;
+}
+
+function triggerSpikeFlash() {
+  const flash = document.getElementById('spike-flash');
+  flash.style.opacity = '1';
+  setTimeout(() => flash.style.opacity = '0', 80);
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+const vmCanvas = document.getElementById('vmCanvas');
+const currentCanvas = document.getElementById('currentCanvas');
+const rasterCanvas = document.getElementById('rasterCanvas');
+
+function resizeCanvases() {
+  [vmCanvas, currentCanvas, rasterCanvas].forEach(c => {
+    const rect = c.getBoundingClientRect();
+    c.width = rect.width * window.devicePixelRatio;
+    c.height = rect.height * window.devicePixelRatio;
+  });
+}
+
+window.addEventListener('resize', () => setTimeout(resizeCanvases, 100));
+setTimeout(resizeCanvases, 200);
+
+function drawGrid(ctx, w, h, yMin, yMax) {
+  ctx.strokeStyle = 'rgba(0,212,255,0.06)';
+  ctx.lineWidth = 1;
+  const gridY = 5, gridX = 8;
+  for(let i=0;i<=gridY;i++) {
+    const y = (i/gridY)*h;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+  for(let i=0;i<=gridX;i++) {
+    const x = (i/gridX)*w;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
+  }
+}
+
+function drawVm() {
+  const ctx = vmCanvas.getContext('2d');
+  const W = vmCanvas.width, H = vmCanvas.height;
+  const dpr = window.devicePixelRatio;
+  ctx.clearRect(0,0,W,H);
+
+  const yMin = params.vreset - 8;
+  const yMax = params.vth + 10;
+  const yRange = yMax - yMin;
+
+  drawGrid(ctx, W, H, yMin, yMax);
+
+  // Threshold line
+  const thY = H * (1 - (params.vth - yMin) / yRange);
+  ctx.strokeStyle = 'rgba(255,45,120,0.4)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4*dpr, 4*dpr]);
+  ctx.beginPath(); ctx.moveTo(0, thY); ctx.lineTo(W, thY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Resting line
+  const restY = H * (1 - (params.vrest - yMin) / yRange);
+  ctx.strokeStyle = 'rgba(0,212,255,0.2)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2*dpr, 6*dpr]);
+  ctx.beginPath(); ctx.moveTo(0,restY); ctx.lineTo(W,restY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if(vmHistory.length < 2) return;
+
+  const tStart = vmHistory[0].t;
+  const tEnd = vmHistory[vmHistory.length-1].t;
+  const tRange = Math.max(tEnd - tStart, WINDOW_MS);
+
+  // Voltage trace with glow
+  const grad = ctx.createLinearGradient(0,0,W,0);
+  grad.addColorStop(0, 'rgba(0,212,255,0.3)');
+  grad.addColorStop(1, 'rgba(0,212,255,1)');
+
+  for(let pass=0; pass<2; pass++) {
+    ctx.beginPath();
+    ctx.strokeStyle = pass===0 ? 'rgba(0,212,255,0.2)' : grad;
+    ctx.lineWidth = pass===0 ? 6*dpr : 1.5*dpr;
+    ctx.shadowColor = pass===1 ? 'rgba(0,212,255,0.8)' : 'transparent';
+    ctx.shadowBlur = pass===1 ? 8*dpr : 0;
+
+    vmHistory.forEach((pt, i) => {
+      const x = W * ((pt.t - tStart) / tRange);
+      const y = H * (1 - (pt.v - yMin) / yRange);
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Spike markers
+  spikeTimes.forEach(st => {
+    if(st >= tStart && st <= tEnd) {
+      const x = W * ((st - tStart) / tRange);
+      const grad2 = ctx.createLinearGradient(x, 0, x, H);
+      grad2.addColorStop(0, 'rgba(255,45,120,0.6)');
+      grad2.addColorStop(1, 'transparent');
+      ctx.strokeStyle = grad2;
+      ctx.lineWidth = 1.5*dpr;
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+    }
+  });
+
+  // Labels
+  ctx.fillStyle = 'rgba(255,45,120,0.7)';
+  ctx.font = `${9*dpr}px Share Tech Mono`;
+  ctx.fillText(`Vth = ${params.vth}mV`, 4*dpr, thY - 4*dpr);
+  ctx.fillStyle = 'rgba(0,212,255,0.5)';
+  ctx.fillText(`Vrest = ${params.vrest}mV`, 4*dpr, restY - 4*dpr);
+}
+
+function drawCurrent() {
+  const ctx = currentCanvas.getContext('2d');
+  const W = currentCanvas.width, H = currentCanvas.height;
+  const dpr = window.devicePixelRatio;
+  ctx.clearRect(0,0,W,H);
+
+  drawGrid(ctx, W, H, 0, 6);
+
+  if(currentHistory.length < 2) return;
+
+  const tStart = currentHistory[0].t;
+  const tEnd = currentHistory[currentHistory.length-1].t;
+  const tRange = Math.max(tEnd - tStart, WINDOW_MS);
+  const iMax = 6;
+
+  for(let pass=0; pass<2; pass++) {
+    ctx.beginPath();
+    ctx.strokeStyle = pass===0 ? 'rgba(255,107,53,0.2)' : '#ff6b35';
+    ctx.lineWidth = pass===0 ? 5*dpr : 1.5*dpr;
+    ctx.shadowColor = pass===1 ? 'rgba(255,107,53,0.8)' : 'transparent';
+    ctx.shadowBlur = pass===1 ? 8*dpr : 0;
+
+    currentHistory.forEach((pt, i) => {
+      const x = W * ((pt.t - tStart) / tRange);
+      const y = H * (1 - pt.i / iMax);
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawRaster() {
+  const ctx = rasterCanvas.getContext('2d');
+  const W = rasterCanvas.width, H = rasterCanvas.height;
+  const dpr = window.devicePixelRatio;
+  ctx.clearRect(0,0,W,H);
+
+  ctx.fillStyle = 'rgba(0,5,10,0.6)';
+  ctx.fillRect(0,0,W,H);
+
+  const tWindow = 2000;
+  const tEnd = simTime;
+  const tStart = tEnd - tWindow;
+
+  spikeTimes.filter(st => st >= tStart && st <= tEnd).forEach(st => {
+    const x = W * ((st - tStart) / tWindow);
+    const grad = ctx.createLinearGradient(x, 0, x, H);
+    grad.addColorStop(0, 'rgba(255,45,120,0)');
+    grad.addColorStop(0.3, 'rgba(255,45,120,0.9)');
+    grad.addColorStop(0.7, 'rgba(255,45,120,0.9)');
+    grad.addColorStop(1, 'rgba(255,45,120,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x-1*dpr, 0, 2*dpr, H);
+    ctx.shadowColor = '#ff2d78';
+    ctx.shadowBlur = 8*dpr;
+    ctx.fillRect(x-0.5*dpr, 0, 1*dpr, H);
+    ctx.shadowBlur = 0;
+  });
+
+  // Time axis ticks
+  ctx.strokeStyle = 'rgba(0,212,255,0.1)';
+  ctx.lineWidth = 1;
+  for(let i=0; i<=10; i++) {
+    const x = W * (i/10);
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+  }
+}
+
+function updateMembraneGauge() {
+  const vMin = params.vreset - 5;
+  const vMax = params.vth + 5;
+  const pct = Math.max(0, Math.min(100, (V - vMin) / (vMax - vMin) * 100));
+  document.getElementById('membraneBar').style.width = pct + '%';
+
+  const thPct = (params.vth - vMin) / (vMax - vMin) * 100;
+  document.getElementById('thresholdLine').style.left = thPct + '%';
+
+  document.getElementById('gaugeLabel').textContent = `V = ${V.toFixed(1)} mV`;
+
+  const bar = document.getElementById('membraneBar');
+  if(pct > thPct - 5) {
+    bar.style.background = 'linear-gradient(90deg, #001a2a, #ff2d78)';
+  } else if(pct > 50) {
+    bar.style.background = 'linear-gradient(90deg, #001a2a, #ff6b35)';
+  } else {
+    bar.style.background = 'linear-gradient(90deg, #001a2a, #00d4ff)';
+  }
+}
+
+function updateMetrics() {
+  document.getElementById('metricV').textContent = V.toFixed(1);
+  const currentI = getInputCurrent(simTime);
+  document.getElementById('metricCurrent').textContent = currentI.toFixed(2);
+  document.getElementById('metricSpikes').textContent = spikeCount;
+
+  // Firing rate (spikes in last 1s)
+  const recentSpikes = spikeTimes.filter(st => st > simTime - 1000).length;
+  document.getElementById('metricRate').textContent = recentSpikes.toFixed(1);
+}
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+const STEPS_PER_FRAME = 20;
+
+function loop() {
+  if(running) {
+    for(let i=0; i<STEPS_PER_FRAME; i++) stepLIF();
+    drawVm();
+    drawCurrent();
+    drawRaster();
+    updateMembraneGauge();
+    updateMetrics();
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function toggleRun() {
+  running = !running;
+  const btn = document.getElementById('runBtn');
+  const badge = document.getElementById('statusBadge');
+  if(running) {
+    btn.textContent = '⏸ PAUSE';
+    btn.classList.add('active');
+    badge.textContent = '● RUNNING';
+    badge.style.borderColor = '#ff6b35';
+    badge.style.color = '#ff6b35';
+    badge.style.textShadow = '0 0 8px #ff6b35';
+    badge.style.boxShadow = '0 0 12px rgba(255,107,53,0.1), inset 0 0 12px rgba(255,107,53,0.05)';
+  } else {
+    btn.textContent = '▶ RUN';
+    btn.classList.remove('active');
+    badge.textContent = '● PAUSED';
+    badge.style.borderColor = '#39ff14';
+    badge.style.color = '#39ff14';
+    badge.style.textShadow = '0 0 8px #39ff14';
+    badge.style.boxShadow = '0 0 12px rgba(57,255,20,0.1), inset 0 0 12px rgba(57,255,20,0.05)';
+  }
+}
+
+function setInputMode(mode) {
+  inputMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active');
+  document.getElementById('sineFreqRow').style.display = mode==='sine' ? 'block' : 'none';
+  document.getElementById('sineAmpRow').style.display = mode==='sine' ? 'block' : 'none';
+  document.getElementById('noiseRow').style.display = mode==='noise' ? 'block' : 'none';
+}
+
+function bindSlider(id, paramKey, unit, decimals=0, suffix='') {
+  const el = document.getElementById(id);
+  const val = document.getElementById(id+'Val');
+  el.addEventListener('input', () => {
+    params[paramKey] = parseFloat(el.value);
+    val.textContent = parseFloat(el.value).toFixed(decimals) + ' ' + unit;
+    updateTrackFill(el);
+  });
+  updateTrackFill(el);
+}
+
+function updateTrackFill(input) {
+  const min = parseFloat(input.min);
+  const max = parseFloat(input.max);
+  const val = parseFloat(input.value);
+  const pct = ((val - min) / (max - min)) * 100;
+  input.style.setProperty('--pct', pct + '%');
+}
+
+bindSlider('vrest', 'vrest', 'mV');
+bindSlider('vth', 'vth', 'mV');
+bindSlider('vreset', 'vreset', 'mV');
+bindSlider('tau', 'tau', 'ms');
+bindSlider('rm', 'rm', 'MΩ');
+bindSlider('ie', 'ie', 'nA', 2);
+bindSlider('sineFreq', 'sineFreq', 'Hz');
+bindSlider('sineAmp', 'sineAmp', 'nA', 2);
+bindSlider('noiseAmp', 'noiseAmp', 'nA', 2);
+bindSlider('tref', 'tref', 'ms', 1);
+
+// Init all sliders
+document.querySelectorAll('input[type=range]').forEach(updateTrackFill);
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space') { e.preventDefault(); toggleRun(); }
+  if(e.code === 'KeyR') resetSim();
+  if(e.code === 'KeyP') injectCurrentPulse();
+});
+</script>
+</body>
+</html>
